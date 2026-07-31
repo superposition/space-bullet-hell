@@ -8,7 +8,6 @@
  * ==========================================================================*/
 import * as THREE from 'three/webgpu';
 import { WebGPURenderer } from 'three/webgpu';
-import { WebGLRenderer } from 'three';
 
 // ---------------------------------------------------------------------------
 // Scene + camera. World: x -320..320, y -180..180. Camera looks down -z.
@@ -63,30 +62,18 @@ async function init(canvasEl) {
   camera.position.set(0, 0, 100);
   camera.lookAt(0, 0, 0);
 
-  let r = null;
-  let backendName = 'webgl';
-  try {
-    if (typeof navigator === 'undefined' || !navigator.gpu) {
-      throw new Error('WebGPU not supported by this browser');
-    }
-    r = new WebGPURenderer({ canvas: canvasEl, antialias: false });
-    await r.init();
-    configureRenderer(r);
-    r.render(scene, camera);            // smoke test: first render
-    r.setAnimationLoop(null);           // main.js owns the rAF loop
-    backendName = 'webgpu';
-  } catch (err) {
-    console.warn('[Engine] WebGPU failed (' +
-      (err && err.message ? err.message : err) + ') — falling back to WebGL');
-    if (r) { try { r.dispose(); } catch (_) {} }
-    r = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false });
-    configureRenderer(r);
-    r.setAnimationLoop(null);
-    backendName = 'webgl';
+  // WebGPU only — no WebGL fallback. If the browser can't do WebGPU we say so
+  // clearly and stop; the boot overlay in index.html shows what to do.
+  if (typeof navigator === 'undefined' || !navigator.gpu) {
+    throw new Error('WEBGPU_REQUIRED');
   }
-
+  const r = new WebGPURenderer({ canvas: canvasEl, antialias: false });
+  await r.init();
+  configureRenderer(r);
+  r.render(scene, camera);            // smoke test: first render
+  r.setAnimationLoop(null);           // main.js owns the rAF loop
   renderer = r;
-  Engine.backend = backendName;
+  Engine.backend = 'webgpu';
 
   if (!_bgBuilt) {
     buildBackground();

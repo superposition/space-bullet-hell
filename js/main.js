@@ -43,8 +43,19 @@ async function boot() {
     window.Engine.starfield.setPalette(['#0b1026', '#2a1a4a']);
     requestAnimationFrame(loop);
   } catch (err) {
-    document.getElementById('loading').innerHTML =
-      '<div style="color:#f87171">BOOT FAILED: ' + err.message + '</div>';
+    const msg = (err && err.message) || String(err);
+    if (msg === 'WEBGPU_REQUIRED' || msg.indexOf('WEBGPU') !== -1 || !window.navigator.gpu) {
+      document.getElementById('loading').innerHTML =
+        '<div style="color:#a78bfa;line-height:2;text-align:center">' +
+        '<div style="font-size:18px;color:#f87171">WEBGPU REQUIRED</div>' +
+        '<div style="font-size:10px;color:#cbd5e1">THIS GAME RUNS ONLY ON WEBGPU — NO WEBGL FALLBACK.</div>' +
+        '<div style="font-size:10px;color:#e2e8f0">OPEN IN CHROME OR EDGE (HARDWARE ACCELERATION ON),<br>OR SAFARI 26+.</div>' +
+        '<div style="font-size:8px;color:#64748b;margin-top:12px">CHROME://SETTINGS > SYSTEM > USE GRAPHICS ACCELERATION</div>' +
+        '</div>';
+    } else {
+      document.getElementById('loading').innerHTML =
+        '<div style="color:#f87171">BOOT FAILED: ' + msg + '</div>';
+    }
     console.error(err);
   }
 }

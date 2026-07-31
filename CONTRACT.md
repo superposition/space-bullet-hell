@@ -13,13 +13,13 @@ levels.js, main.js (each a `<script type="module">`).
 - Player home: x≈-250 (bounds x -310..-90, y -165..165). Player hitbox r=6.
 
 ## ENGINE (window.Engine) — js/engine.js
-- `Engine.backend` = 'webgpu' | 'webgl' (string).
-- `Engine.init(canvasEl) -> Promise`: create WebGPURenderer (three@0.170.0, import
-  `WebGPURenderer` from 'three/addons/renderers/webgpu/WebGPURenderer.js') with
-  antialias:false, `await renderer.init()`, setSize(640,360), outputColorSpace SRGB.
-  On ANY failure (no navigator.gpu, init throws, first render throws) fall back to
-  THREE.WebGLRenderer with same size + `new THREE.WebGLRenderer({canvas, antialias:false})`,
-  setSize(640,360). Either way set renderer.setAnimationLoop(null) — main.js drives rAF.
+- `Engine.backend` = 'webgpu' (WebGPU only — no WebGL fallback).
+- `Engine.init(canvasEl) -> Promise`: create WebGPURenderer (three@0.185.1,
+  import { WebGPURenderer } from 'three/webgpu', vendored locally) with
+  antialias:false, `await renderer.init()`, setSize(640,360), outputColorSpace
+  SRGB. If `navigator.gpu` is missing, throw new Error('WEBGPU_REQUIRED') —
+  main.js shows the boot-screen instructions. setAnimationLoop(null) — main.js
+  drives rAF.
 - `Engine.scene`, `Engine.camera`.
 - `Engine.dt` = scaled delta seconds (Engine.timeScale applied), `Engine.dtRaw` = raw,
   `Engine.time` = accumulated scaled time, `Engine.timeScale` (default 1, main.js sets

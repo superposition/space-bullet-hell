@@ -1,7 +1,7 @@
 # GUARDIAN OF THE SPREAD
 
 A pixel-art space bullet-hell side-scroller built with **Three.js on WebGPU**
-(falls back to WebGL automatically). You are Eric, the last rate diver,
+(WebGPU only — no WebGL fallback). You are Eric, the last rate diver,
 jacked into the rogue lending mainframe. Crack the core. Unfix the pipeline.
 
 **Play it:** https://superposition.github.io/space-bullet-hell/
@@ -39,7 +39,7 @@ Fire is automatic. You are a tiny pixelated person with a jetpack — dodge.
 
 ## Run locally
 
-The game is fully self-contained (three.js r185 is vendored under
+The game is fully self-contained (three.js r185 WebGPU build vendored under
 `js/vendor/three/`) — no CDN, no build step. ES modules need HTTP:
 
 ```sh
@@ -47,10 +47,13 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+**WebGPU required** — Chrome/Edge (hardware acceleration on) or Safari 26+.
+The boot screen explains this if your browser can't do WebGPU.
+
 ## Tech
 
-- Three.js **r185 WebGPURenderer** (WebGL fallback), `three.module.js` +
-  `three.webgpu.js` vendored locally
+- Three.js **r185 WebGPURenderer** (WebGPU only — no WebGL fallback),
+  `three.webgpu.js` + `three.core.js` vendored locally
 - Plain ES modules: `js/engine.js` (renderer/pools/starfield),
   `js/entities.js` (enemies/bosses/obstacles/power-ups), `js/levels.js`
   (sector schedules), `js/audio.js` (lofi synth), `js/ui.js` (DOM HUD),

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>GUARDIAN OF THE SPREAD</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./js/vendor/three/three.module.js",
+    "three/webgpu": "./js/vendor/three/three.webgpu.js"
+  }
+}
+</script>
+<style>
+  :root { --px-font: 'Press Start 2P', monospace; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #070510;
+  }
+  body {
+    font-family: var(--px-font);
+    color: #e8e4ff;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+
+  /* ---- game canvas: fixed 640x360 buffer, upscaled, pixelated ---- */
+  canvas#game {
+    position: fixed; top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    image-rendering: pixelated;
+    object-fit: contain;
+    background: #070510;
+    touch-action: none;
+    z-index: 0;
+  }
+
+  /* ---- generic full-screen overlay ---- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: none;
+    background: rgba(4, 2, 12, 0.82);
+  }
+  .overlay.active {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 16px;
+  }
+  .screenInner { max-width: 640px; }
+  .bigText {
+    font-size: clamp(18px, 4.6vw, 34px);
+    color: #ffffff;
+    text-shadow: 3px 3px 0 #ff2d78, -2px -2px 0 #2d9bff;
+    line-height: 1.5;
+    margin: 0 0 18px 0;
+  }
+  .bigText.red  { text-shadow: 3px 3px 0 #7a0000, -2px -2px 0 #ff6b6b; }
+  .bigText.gold { text-shadow: 3px 3px 0 #b8860b, -2px -2px 0 #ffe66d; }
+  .hint { color: #ffe66d; font-size: 11px; margin-top: 26px; text-shadow: 2px 2px 0 rgba(0,0,0,0.9); }
+  .hintSmall { color: #8f87c9; font-size: 8px; margin-top: 14px; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+  .blink { animation: blink 1.1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  /* ---- loading ---- */
+  #loading {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #070510;
+    gap: 22px;
+  }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 4px solid rgba(255,255,255,0.15);
+    border-top-color: #ff9f43;
+    animation: spin 0.8s steps(8) infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bootText { color: #cfc8ff; font-size: 12px; }
+
+  /* ---- title ---- */
+  .gameTitle {
+    font-size: clamp(18px, 4.2vw, 32px);
+    color: #ffffff;
+    line-height: 1.4;
+    margin: 0 0 28px 0;
+    text-shadow: 4px 4px 0 #ff2d78, -3px -3px 0 #2d9bff, 0 0 18px rgba(120, 80, 255, 0.8);
+  }
+  .lore p { font-size: 9px; line-height: 2.1; margin: 0; color: #cfc8ff; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+
+  /* ---- HUD (visible while playing) ---- */
+  #hud {
+    position: fixed; inset: 0; z-index: 10;
+    display: none;
+    pointer-events: none;
+  }
+  #hud.active { display: block; }
+
+  #hudTop {
+    position: absolute; top: 10px; left: 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .hudLine { display: flex; align-items: center; gap: 8px; font-size: 9px; }
+  .hudLabel { color: #8f87c9; font-size: 8px; }
+  .hudVal { color: #ffffff; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+
+  #hudBottom {
+    position: absolute; bottom: 10px; left: 12px; right: 12px;
+    display: flex; align-items: flex-end; gap: 22px;
+  }
+  .hudGroup { display: flex; align-items: center; gap: 6px; }
+
+  .bar {
+    position: relative; height: 12px;
+    border: 2px solid rgba(255,255,255,0.5);
+    background: rgba(0,0,0,0.65);
+    image-rendering: pixelated;
+  }
+  .bar > .barFill {
+    position: absolute; top: 0; left: 0; bottom: 0; width: 100%;
+    transition: width 0.12s steps(4);
+  }
+  .hpBar    { width: 200px; }
+  .shieldBar{ width: 140px; }
+  .bossBar  { width: 300px; height: 10px; }
+  #hpBarFill    { background: linear-gradient(180deg, #7dff7d, #2ecc40); }
+  #hpBarFill.low{ background: linear-gradient(180deg, #ff6b6b, #c0392b); animation: blinkBar 0.4s steps(2) infinite; }
+  #shieldBarFill{ background: linear-gradient(180deg, #9becff, #2f89fc); }
+  #bossBarFill  { background: linear-gradient(180deg, #ff9f43, #e84118); }
+  @keyframes blinkBar { 50% { opacity: 0.4; } }
+  .slowVal { color: #0abde3; }
+
+  /* ---- boss bar (top-center) ---- */
+  #bossBarWrap {
+    position: absolute; top: 10px; left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    text-align: center;
+  }
+  #bossName { font-size: 9px; color: #ff9f43; margin-bottom: 5px; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+
+  /* ---- sector cleared / game over / victory / pause ---- */
+  .secName { font-size: 14px; color: #ffe66d; margin: 10px 0 8px 0; text-shadow: 2px 2px 0 rgba(0,0,0,0.9); }
+  .secSub  { font-size: 9px; color: #cfc8ff; line-height: 1.9; margin: 0; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+  .secHint { font-size: 9px; color: #9becff; margin-top: 14px; line-height: 1.9; text-shadow: 1px 1px 0 rgba(0,0,0,0.9); }
+
+  /* ---- damage vignettes ---- */
+  #hurtvignette {
+    position: fixed; inset: 0; z-index: 40;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(255,0,0,0) 42%, rgba(255,28,28,0.95) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  #hurtvignette.hurt { opacity: 0.6; }
+
+  #lowhp {
+    position: fixed; inset: 0; z-index: 35;
+    display: none;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(255,0,0,0) 50%, rgba(255,0,0,0.55) 100%);
+    animation: lowhpPulse 1.2s ease-in-out infinite;
+  }
+  #lowhp.on { display: block; }
+  @keyframes lowhpPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+  /* ---- floating score popups ---- */
+  .popup {
+    position: fixed; z-index: 60;
+    transform: translate(-50%, -50%);
+    font-family: var(--px-font);
+    font-size: 9px;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.85);
+    opacity: 0;
+  }
+  .popup.pop { animation: popupFloat 0.9s ease-out forwards; }
+  @keyframes popupFloat {
+    0%   { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -50%) translateY(-40px); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game" width="640" height="360"></canvas>
+
+<!-- ================= OVERLAYS ================= -->
+
+<div id="loading">
+  <div class="spinner"></div>
+  <div class="bootText blink">BOOTING...</div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="screenInner">
+    <h1 class="gameTitle">GUARDIAN<br>OF THE SPREAD</h1>
+    <div class="lore">
+      <p>2031. THE LENDING MAINFRAME WENT ROGUE.</p>
+      <p>THE SPREAD HOARDS EARTH'S CAPITAL IN THE VOID SECTOR.</p>
+      <p>YOU ARE ERIC, LAST RATE DIVER, JACKED INTO THE NET.</p>
+      <p>CRACK THE CORE. UNFIX THE PIPELINE. GET OUT ALIVE.</p>
+    </div>
+    <div class="hint blink">ENTER - DEPLOY</div>
+    <div class="hintSmall">M - MUTE&nbsp;&nbsp;&nbsp;P - PAUSE&nbsp;&nbsp;&nbsp;TOUCH - MOVE</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="hudTop">
+    <div class="hudLine"><span class="hudLabel">SCORE</span><span id="hudScore" class="hudVal">0</span></div>
+    <div class="hudLine"><span class="hudLabel">HI</span><span id="hudHi" class="hudVal">0</span></div>
+    <div class="hudLine"><span class="hudLabel">LEVEL</span><span id="hudLevel" class="hudVal">1</span></div>
+  </div>
+  <div id="bossBarWrap">
+    <div id="bossName">BOSS</div>
+    <div class="bar bossBar"><div id="bossBarFill" class="barFill"></div></div>
+  </div>
+  <div id="hudBottom">
+    <div class="hudGroup"><span class="hudLabel">HP</span><div class="bar hpBar"><div id="hpBarFill" class="barFill"></div></div></div>
+    <div class="hudGroup"><span class="hudLabel">SHIELD</span><div class="bar shieldBar"><div id="shieldBarFill" class="barFill"></div></div></div>
+    <div class="hudGroup"><span class="hudLabel">BOMBS</span><span id="hudBombs" class="hudVal">0</span></div>
+    <div class="hudGroup"><span class="hudLabel">WEAPON</span><span id="hudWeapon" class="hudVal">-</span></div>
+    <div class="hudGroup"><span id="hudSlow" class="hudVal slowVal"></span></div>
+  </div>
+</div>
+
+<div id="sector" class="overlay">
+  <div class="screenInner">
+    <h2 class="bigText">SECTOR CLEARED</h2>
+    <div id="sectorName" class="secName"></div>
+    <div id="sectorSubtitle" class="secSub"></div>
+    <div id="sectorHint" class="secHint"></div>
+    <div class="hint blink">ENTER - CONTINUE</div>
+  </div>
+</div>
+
+<div id="gameover" class="overlay">
+  <div class="screenInner">
+    <h2 class="bigText red">GAME OVER</h2>
+    <div id="gameoverScore" class="secSub">SCORE 0</div>
+    <div class="hint blink">ENTER - RETRY</div>
+  </div>
+</div>
+
+<div id="victory" class="overlay">
+  <div class="screenInner">
+    <h2 class="bigText gold">THE SPREAD IS DEAD</h2>
+    <div id="victoryStats" class="secSub">THE VOID SECTOR IS QUIET. THE PIPELINE IS FIXED.</div>
+    <div class="hint blink">ENTER - FLY AGAIN</div>
+  </div>
+</div>
+
+<div id="pause" class="overlay">
+  <div class="screenInner">
+    <h2 class="bigText">PAUSED</h2>
+    <div class="hint">P - RESUME</div>
+  </div>
+</div>
+
+<div id="hurtvignette"></div>
+<div id="lowhp"></div>
+
+<!-- ================= MODULES (load order per CONTRACT) ================= -->
+<script type="module" src="js/engine.js"></script>
+<script type="module" src="js/audio.js"></script>
+<script type="module" src="js/ui.js"></script>
+<script type="module" src="js/entities.js"></script>
+<script type="module" src="js/levels.js"></script>
+<script type="module" src="js/main.js"></script>
+
+<!-- ================= INPUT GLUE (touch + hotkeys) ================= -->
+<script>
+(function () {
+  'use strict';
+  var canvas = document.getElementById('game');
+
+  // Touch: window.__touch = {x, y, active} in CSS pixels relative to the canvas element.
+  window.__touch = { x: 0, y: 0, active: false };
+
+  function touchPos(e) {
+    var r = canvas.getBoundingClientRect();
+    var t = e.touches && e.touches[0];
+    if (!t) return null;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  }
+
+  canvas.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var p = touchPos(e);
+    if (p) { window.__touch.x = p.x; window.__touch.y = p.y; window.__touch.active = true; }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    var p = touchPos(e);
+    if (p) { window.__touch.x = p.x; window.__touch.y = p.y; window.__touch.active = true; }
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', function () {
+    window.__touch.active = false;
+  }, { passive: false });
+
+  canvas.addEventListener('touchcancel', function () {
+    window.__touch.active = false;
+  }, { passive: false });
+
+  // Hotkeys: M = mute toggle (guarded), P / Escape = pause toggle (guarded).
+  window.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'm' || k === 'M') {
+      var A = window.AudioSys;
+      if (A) {
+        if (!A.ready) A.init();
+        if (A.ready) A.setMuted(!A.isMuted());
+      }
+      return;
+    }
+    if (k === 'p' || k === 'P' || k === 'Escape') {
+      if (typeof window.__togglePause === 'function') window.__togglePause();
+    }
+  });
+})();
+</script>
+</body>
+</html>
